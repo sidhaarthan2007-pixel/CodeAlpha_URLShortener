@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener | CodeAlpha Task 1</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #ffffff;
+      color: #111111;
+      display: flex;
+      justify-content: center;
+      padding: 3rem 1rem;
+      margin: 0;
+    }
+    .container {
+      width: 100%;
+      max-width: 600px;
+      background: #f5f5f5;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.12);
+      border: 1px solid #dddddd;
+    }
+    h1 { margin-top: 0; font-size: 1.5rem; color: #111111; }
+    .form-group { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    input[type="url"] {
+      flex: 1;
+      padding: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid #bbbbbb;
+      background: #ffffff;
+      color: #111111;
+      font-size: 1rem;
+    }
+    button {
+      padding: 0.75rem 1.25rem;
+      background: #111111;
+      color: #ffffff;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background: #333333; }
+    .result {
+      display: none;
+      padding: 1rem;
+      background: #ffffff;
+      border-left: 4px solid #111111;
+      border-radius: 6px;
+      margin-bottom: 1.5rem;
+    }
+    .result a { color: #111111; font-weight: bold; text-decoration: none; }
+    .error { color: #111111; margin-bottom: 1rem; display: none; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.6rem; border-bottom: 1px solid #dddddd; }
+    th { color: #444444; }
+    .truncate { max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Simple URL Shortener</h1>
+    <div class="form-group">
+      <input type="url" id="longUrl" placeholder="https://example.com/very/long/path..." required />
+      <button onclick="shortenUrl()">Shorten</button>
+    </div>
+    <div id="errorBox" class="error"></div>
+    <div id="resultBox" class="result">
+      Short URL: <a id="shortLink" href="#" target="_blank"></a>
+    </div>
+
+    <h3>Recent Links</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Short Link</th>
+          <th>Original URL</th>
+          <th>Clicks</th>
+        </tr>
+      </thead>
+      <tbody id="urlTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    async function shortenUrl() {
+      const input = document.getElementById('longUrl');
+      const errorBox = document.getElementById('errorBox');
+      const resultBox = document.getElementById('resultBox');
+      const shortLink = document.getElementById('shortLink');
+
+      errorBox.style.display = 'none';
+      resultBox.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/shorten', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ originalUrl: input.value.trim() })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          errorBox.textContent = data.error;
+          errorBox.style.display = 'block';
+          return;
+        }
+
+        shortLink.href = data.shortUrl;
+        shortLink.textContent = data.shortUrl;
+        resultBox.style.display = 'block';
+        input.value = '';
+        loadUrls();
+      } catch (err) {
+        errorBox.textContent = 'Failed to connect to server.';
+        errorBox.style.display = 'block';
+      }
+    }
+
+    async function loadUrls() {
+      const res = await fetch('/api/urls');
+      const urls = await res.json();
+      const tbody = document.getElementById('urlTable');
+      tbody.innerHTML = urls.map(u => `
+        <tr>
+          <td><a href="/${u.short_code}" target="_blank" style="color:#111111;">/${u.short_code}</a></td>
+          <td class="truncate" title="${u.original_url}">${u.original_url}</td>
+          <td>${u.clicks}</td>
+        </tr>
+      `).join('');
+    }
+
+    loadUrls();
+  </script>
+</body>
+</html>
